@@ -24,11 +24,11 @@ const mmss = v => `${String(Math.floor((v || 0) / 60)).padStart(2, '0')}:${Strin
             <p v-if="!error" class="vg-phase">{{ message || '正在处理…' }}</p>
             <p v-else class="vg-error">{{ error }}</p>
             <p class="vg-time"><Clock3 :size="13"/> 已用时 {{ mmss(elapsed) }}</p>
-            <p v-if="!error" class="vg-note">真实视频生成通常需要 <b>1–5 分钟</b>，请保持本页面打开，不要关闭或刷新。</p>
+            <p v-if="!error" class="vg-note">真实视频生成通常需要 <b>1–5 分钟</b>，请保持本页面打开。停止等待后，远程任务可能继续计费。</p>
           </div>
           <div class="vg-actions">
             <button v-if="error" class="btn btn-primary" @click="emit('close')">关闭</button>
-            <button v-else class="btn btn-secondary" @click="emit('cancel')">取消生成</button>
+            <button v-else class="btn btn-secondary" @click="emit('cancel')">停止等待</button>
           </div>
         </div>
       </div>

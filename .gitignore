@@ -60,3 +60,16 @@ ENV/
 # Documentation
 /docs/
 doc/
+
+# 账号服务私有数据
+*.db
+*.db-*
+server/accounts/data/
+
+# Android signing and local tooling
+*.jks
+*.keystore
+*.p12
+*.apk
+*.idsig
+android/local.properties

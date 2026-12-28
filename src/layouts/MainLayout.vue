@@ -31,10 +31,11 @@ function goBack() {
       <div class="top-actions">
         <transition name="fade" mode="out-in"><span class="top-caption" :key="title">{{ title }}</span></transition>
         <button class="icon-btn" title="模型服务" @click="router.push('/models')"><Sparkles :size="19"/></button>
-        <button class="avatar" @click="router.push('/profile')">{{ store.user?.nickname?.slice(0, 1) || '访' }}</button>
+        <button class="avatar" @click="router.push('/profile')"><img v-if="store.preferences.avatar" :src="store.preferences.avatar" alt="个人中心"><span v-else>{{store.displayName.slice(0,1)}}</span><i v-if="store.unread" class="unread-dot"></i></button>
       </div>
     </header>
     <main class="page-wrap">
+      <p v-if="!store.user && route.path !== '/'" class="guest-note">游客作品仅保留到刷新或登录前。<router-link to="/auth">先登录再创作</router-link></p>
       <router-view v-slot="{ Component, route: r }">
         <transition name="page" mode="out-in">
           <component :is="Component" :key="r.path"/>
@@ -50,3 +51,10 @@ function goBack() {
     <footer class="desktop-footer">乡韵智创 · AI赋能乡村产业，智创农文旅新未来</footer>
   </div>
 </template>
+
+<style scoped>
+.guest-note{margin:0 0 16px;color:#718378;font-size:12px;line-height:1.7;text-align:center}
+.guest-note a{color:var(--green);font:inherit;font-weight:600;text-decoration:none;margin-left:6px;border-radius:4px}
+.guest-note a:hover{color:var(--green-dark);text-decoration:underline;text-underline-offset:3px}
+.guest-note a:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+</style>

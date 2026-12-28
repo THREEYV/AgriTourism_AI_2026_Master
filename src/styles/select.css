@@ -1,0 +1,110 @@
+/* 保留原生表单、键盘导航和校验。较旧的浏览器使用系统菜单。 */
+select {
+  cursor: pointer;
+  accent-color: var(--green);
+  max-width: 100%;
+  min-width: 0;
+}
+select:disabled { cursor: not-allowed; opacity: .65 }
+.auth-box label select {
+  width: 100%;
+  padding: 12px 13px;
+  border: 1px solid #dce5dd;
+  border-radius: 10px;
+  background: #fafcfb;
+  color: #34463a;
+  font-size: 13px;
+}
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select, select::picker(select) { appearance: base-select }
+  select {
+    align-items: center;
+    gap: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .default-model select { min-width: min(208px, 58vw); padding: 10px 12px; font-size: 12px }
+  select:required:invalid { color: #77877c }
+  select:not(:disabled):hover { border-color: #9bbcaa }
+  select:is(:focus-visible,:open) {
+    outline: none;
+    border-color: #498562;
+    box-shadow: 0 0 0 3px #e3f1e8;
+  }
+  select::picker-icon {
+    content: "";
+    width: 8px;
+    height: 8px;
+    flex: none;
+    margin: -4px 4px 0 auto;
+    border-right: 1.7px solid #486653;
+    border-bottom: 1.7px solid #486653;
+    transform: rotate(45deg);
+    transition: transform .16s;
+  }
+  select:open::picker-icon { transform: translateY(3px) rotate(225deg) }
+  select::picker(select) {
+    box-sizing: border-box;
+    width: anchor-size(width);
+    min-width: min(208px, 90vw);
+    max-width: 94vw;
+    max-height: min(310px, 44dvh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #c5d8cb transparent;
+    margin-block: 6px;
+    padding: 6px;
+    border: 1px solid #dce8df;
+    border-radius: 13px;
+    background: #fff;
+    color: #31483b;
+    box-shadow: 0 10px 28px #173c2821, 0 2px 5px #173c2808;
+    font: 400 13px/1.5 "DM Sans","Microsoft YaHei",sans-serif;
+  }
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 37px;
+    padding: 8px 11px;
+    border-radius: 8px;
+    color: #344c3e;
+    font: 400 13px/1.5 "DM Sans","Microsoft YaHei",sans-serif;
+    background: transparent;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  select option:disabled[value=""] { display: none }
+  select option:not(:disabled):hover { background: #f1f6f2 }
+  select option:checked { background: #e6f3e9; color: #176342; font-weight: 600 }
+  select option:checked:hover { background: #dcefe2 }
+  select option:focus-visible { outline: 1px solid #72a488; outline-offset: -2px }
+  select option::checkmark { display: none }
+  select option:checked::after {
+    content: "";
+    margin: -3px 4px 0 auto;
+    width: 6px;
+    height: 11px;
+    flex: none;
+    border: solid #237348;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .default-model select::picker(select) { max-height: min(342px, 45dvh) }
+  select optgroup { padding: 0; margin: 0 }
+  select optgroup + optgroup { border-top: 1px solid #e9efea; margin-top: 5px; padding-top: 5px }
+  select optgroup legend {
+    padding: 6px 11px;
+    color: #678071;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .04em;
+  }
+  select optgroup option { padding-inline-start: 12px }
+  @media (prefers-reduced-motion: reduce) {
+    select::picker-icon { transition: none }
+  }
+}

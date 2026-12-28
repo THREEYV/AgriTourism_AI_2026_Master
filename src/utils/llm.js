@@ -6,12 +6,15 @@ const PROXY = 'http://127.0.0.1:8787'
 export const apiBase = cfg => String(cfg?.baseUrl || '').trim().replace(/\/+$/, '')
 export const apiReady = cfg => !!(cfg && apiBase(cfg) && cfg.apiKey && cfg.model)
 
-export async function request(cfg, path, { method = 'POST', payload, timeout = 60000 } = {}) {
+export async function request(cfg, path, { method = 'POST', payload, signal, timeout = 60000 } = {}) {
   const base = apiBase(cfg)
   if (!base) throw new Error('未填写 API Base URL')
   if (!cfg.apiKey) throw new Error('未填写 API Key')
 
   const ctrl = new AbortController()
+  signal?.throwIfAborted()
+  const cancel = () => ctrl.abort()
+  signal?.addEventListener('abort', cancel, { once: true })
   const timer = setTimeout(() => ctrl.abort(), timeout)
   const headers = { Authorization: `Bearer ${cfg.apiKey}` }
   if (payload !== undefined) headers['Content-Type'] = 'application/json'
@@ -22,6 +25,7 @@ export async function request(cfg, path, { method = 'POST', payload, timeout = 6
     try {
       res = await fetch(`${base}${path}`, { method, headers, body, signal: ctrl.signal })
     } catch (e) {
+      signal?.throwIfAborted()
       if (e?.name === 'AbortError') throw new Error('请求超时')
       // 多半是浏览器跨域被拦截，走本机代理再试一次
       try {
@@ -32,6 +36,7 @@ export async function request(cfg, path, { method = 'POST', payload, timeout = 6
           signal: ctrl.signal
         })
       } catch (e2) {
+        signal?.throwIfAborted()
         if (e2?.name === 'AbortError') throw new Error('请求超时')
         throw new Error('请求失败：可能是跨域限制或地址不可达（可先运行 npm run proxy 走本地代理）')
       }
@@ -46,6 +51,7 @@ export async function request(cfg, path, { method = 'POST', payload, timeout = 6
     }
     return data
   } finally {
+    signal?.removeEventListener('abort', cancel)
     clearTimeout(timer)
   }
 }

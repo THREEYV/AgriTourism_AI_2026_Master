@@ -1,22 +1,31 @@
-// 打包后给 exe 写入中文应用名与图标，避免任务栏显示 "Electron"
-const { execFileSync } = require('node:child_process')
-const path = require('node:path')
+// 仅使用本地资源工具写入 Windows 应用图标和版本信息。
 const fs = require('node:fs')
+const path = require('node:path')
+const { NtExecutable, NtExecutableResource, Data, Resource } = require('resedit')
 
 module.exports = async function afterPack(context) {
   if (context.electronPlatformName !== 'win32') return
-  const projectDir = context.packager.projectDir
-  const rcedit = path.join(projectDir, 'build', 'rcedit.exe')
-  const icon = path.join(projectDir, 'build', 'icon.ico')
-  const exe = path.join(context.appOutDir, '乡韵智创.exe')
-  if (!fs.existsSync(rcedit) || !fs.existsSync(icon) || !fs.existsSync(exe)) return
-  execFileSync(rcedit, [
-    exe,
-    '--set-icon', icon,
-    '--set-version-string', 'FileDescription', '乡韵智创',
-    '--set-version-string', 'ProductName', '乡韵智创',
-    '--set-version-string', 'OriginalFilename', '乡韵智创.exe',
-    '--set-version-string', 'CompanyName', '乡韵智创',
-    '--set-version-string', 'LegalCopyright', '乡韵智创'
-  ], { stdio: 'inherit' })
+  const { productFilename, version } = context.packager.appInfo
+  const filename = productFilename + '.exe'
+  const file = path.join(context.appOutDir, filename)
+  const icon = path.join(context.packager.projectDir, 'electron', 'icon.ico')
+  const exe = NtExecutable.from(fs.readFileSync(file), { ignoreCert: true })
+  const res = NtExecutableResource.from(exe)
+  const icons = Data.IconFile.from(fs.readFileSync(icon)).icons.map(item => item.data)
+  const groups = Resource.IconGroupEntry.fromEntries(res.entries)
+  if (!groups.length) throw Error('未找到 Windows 应用图标资源')
+  for (const group of groups) {
+    Resource.IconGroupEntry.replaceIconsForResource(res.entries, group.id, group.lang, icons)
+  }
+  for (const info of Resource.VersionInfo.fromEntries(res.entries)) {
+    for (const language of info.getAllLanguagesForStringValues()) {
+      info.setStringValues(language, {
+        FileDescription: productFilename, ProductName: productFilename,
+        OriginalFilename: filename, ProductVersion: version, FileVersion: version
+      })
+    }
+    info.outputToResourceEntries(res.entries)
+  }
+  res.outputResource(exe)
+  fs.writeFileSync(file, Buffer.from(exe.generate()))
 }

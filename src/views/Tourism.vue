@@ -21,6 +21,7 @@ const focuses = ['地域文化', '自然资源', '历史文化', '旅游资源',
 const loading = ref(false), report = ref(null)
 function toggle(v) { form.value.focus = form.value.focus.includes(v) ? form.value.focus.filter(x => x !== v) : [...form.value.focus, v] }
 async function analyze() {
+  const revision = store.revision
   loading.value = true; report.value = null
   const cfg = store.activeApi
   try {
@@ -37,6 +38,7 @@ async function analyze() {
       r = await tourismReport(form.value)
       toast('未接入自定义 API，本次为本地模板报告', 'info', 3200)
     }
+    if (store.revision !== revision) return
     report.value = store.addReport({ ...r, type: '文旅分析', date: new Date().toLocaleString(), model: cfg?.model })
   } finally { loading.value = false }
 }

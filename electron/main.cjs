@@ -1,5 +1,5 @@
 // Electron 外壳：本地起一个静态服务加载打包后的 dist，避免 file:// 下路由/资源问题
-const { app, BrowserWindow, shell, Menu, dialog, session, nativeTheme } = require('electron')
+const { app, BrowserWindow, shell, Menu, dialog, ipcMain, safeStorage, nativeTheme } = require('electron')
 const path = require('node:path')
 const http = require('node:http')
 const fs = require('node:fs')
@@ -42,10 +42,11 @@ function startServer() {
     }
   })
 
-  // 端口固定：origin 不变，localStorage（作品、报告、API 配置）才能跨启动保留。
-  // 端口被占用时先重试同一端口，绝不改用随机端口，避免“换 origin = 数据变新”。
+  // 保持旧版来源不变，以便迁移 localStorage。
   return new Promise((resolve, reject) => {
     let attempt = 0
+    const onListening = () => resolve(server)
+    server.once('listening',onListening)
     const listen = () => {
       const onError = err => {
         server.removeListener('error', onError)
@@ -53,14 +54,12 @@ function startServer() {
           attempt += 1
           setTimeout(listen, 300)
         } else {
+          server.removeListener('listening',onListening)
           reject(err)
         }
       }
       server.once('error', onError)
-      server.listen(47821, '127.0.0.1', () => {
-        server.removeListener('error', onError)
-        resolve(server)
-      })
+      server.listen(47821, '127.0.0.1')
     }
     listen()
   })
@@ -68,15 +67,66 @@ function startServer() {
 
 let mainWindow = null
 let server = null
+let storage
+async function setupStorage(port) {
+  const origin = 'http://127.0.0.1:' + port
+  storage = require('./database.cjs').openDatabase(path.join(app.getPath('userData'), 'xiangyun.db'), safeStorage)
+  const { createAuth } = await import('./auth.mjs')
+  const { timingSafeEqual } = require('node:crypto')
+  const endpoint = require('./features.json').cloudAccounts && process.env.XY_AUTH_URL
+  const auth = endpoint
+    ? (await import('./cloud.mjs')).cloudAuth(endpoint, storage.cloudVault)
+    : createAuth(storage.accounts, Date.now, (a,b) => timingSafeEqual(Buffer.from(a), Buffer.from(b)))
+  ipcMain.handle('account-refresh', event => {
+    checkSource(event)
+    return auth.cloud ? auth.refresh() : auth.current()
+  })
+  function checkSource(event) {
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
+        new URL(event.senderFrame.url).origin !== origin) throw Error('非法来源')
+  }
+  ipcMain.handle('account-auth', async (event, mode, input) => {
+    checkSource(event)
+    try { return await auth.authenticate(mode, input) }
+    catch { return {error:'账号验证失败，请检查本机存储后重试'} }
+  })
+  ipcMain.on('app-storage', (event, op, data) => {
+    try {
+      checkSource(event)
+      let value
+      if (op === 'cloud') value = !!auth.cloud
+      else if (op === 'current') value = auth.current()
+      else if (op === 'logout') auth.logout()
+      else if (op === 'migrate') value = storage.batch(data, true)
+      else {
+        const user = auth.current()
+        const keys = op === 'read' ? [data] : data.map(([key]) => key)
+        if (!user || !keys.every(k => typeof k === 'string' && k.startsWith('account:' + user.id + ':'))) {
+          throw Error('无权访问')
+        }
+        if (op === 'read') value = storage.read(data)
+        else if (op === 'batch') value = storage.batch(data)
+        else throw Error('非法操作')
+      }
+      event.returnValue = { ok: true, value }
+    } catch (error) {
+      console.error('SQLite 操作失败', error.code || error.name)
+      event.returnValue = { ok: false }
+    }
+  })
+}
 
 // 内置 LLM 代理：与 npm run proxy 相同逻辑，解决第三方接口的浏览器跨域限制。
 // 前端直连失败时会自动回退到 127.0.0.1:8787。端口被占用时静默跳过。
 function startLLMProxy() {
   const proxy = http.createServer(async (req, res) => {
-    res.setHeader('access-control-allow-origin', '*')
+    const origin = 'http://127.0.0.1:47821'
+    if (req.headers.origin !== origin) { res.writeHead(403); res.end(); return }
+    res.setHeader('access-control-allow-origin', origin)
     res.setHeader('access-control-allow-headers', '*')
-    res.setHeader('access-control-allow-methods', 'POST,OPTIONS')
+    res.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS')
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
+    if (!/^Bearer +\S/i.test(req.headers.authorization || '')) { res.writeHead(401); res.end(); return }
     const target = req.headers['x-llm-target']
     if (!target || !/^https?:\/\//i.test(String(target))) {
       res.writeHead(400, { 'content-type': 'application/json' })
@@ -117,18 +167,25 @@ async function createWindow() {
     return
   }
   const port = server.address().port
-  const iconPath = path.join(__dirname, '..', 'build', 'icon.ico')
+  try {
+    await setupStorage(port)
+  } catch (error) {
+    dialog.showErrorBox('数据库初始化失败', error.message)
+    app.quit()
+    return
+  }
+  const iconPath = path.join(DIST, 'xiangyun.png')
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 840,
     minWidth: 1024,
     minHeight: 700,
-    title: '乡韵智创',
+    title: '乡韵智创 - 面向乡旅营销传播的AI分析创作一体化平台',
     backgroundColor: '#f5f7f4',
-    icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    icon: iconPath,
     autoHideMenuBar: true,
     show: false,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, spellcheck: false }
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, spellcheck: false }
   })
   Menu.setApplicationMenu(null)
   mainWindow.once('ready-to-show', () => mainWindow.show())
@@ -137,10 +194,6 @@ async function createWindow() {
     return { action: 'deny' }
   })
   await mainWindow.loadURL(`http://127.0.0.1:${port}/`)
-  // 退出前强制把 localStorage 写盘，避免刚生成的作品/配置在下次启动时丢失
-  mainWindow.on('close', () => {
-    try { mainWindow.webContents.session.flushStorageData() } catch {}
-  })
   mainWindow.on('closed', () => { mainWindow = null })
 }
 
@@ -164,6 +217,4 @@ app.on('window-all-closed', () => {
   app.quit()
 })
 
-app.on('before-quit', () => {
-  try { session.defaultSession.flushStorageData() } catch {}
-})
+app.on('will-quit', () => storage?.close())

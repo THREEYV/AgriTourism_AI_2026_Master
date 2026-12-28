@@ -3,7 +3,8 @@ import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   plugins: [vue()],
-  base: '/AgriTourism_AI_2026_Master/',
+  base: '/',
+  server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/*.db*', '**/server/accounts/data/**'] } },
   build: {
     outDir: 'dist',
     assetsDir: 'assets'

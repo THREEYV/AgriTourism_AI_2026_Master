@@ -7,7 +7,7 @@ const PORT = Number(process.env.LLM_PROXY_PORT || 8787)
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
-  'access-control-allow-methods': 'POST,OPTIONS'
+  'access-control-allow-methods': 'GET,POST,OPTIONS'
 }
 
 http.createServer(async (req, res) => {
@@ -17,6 +17,7 @@ http.createServer(async (req, res) => {
     return
   }
 
+  if (!/^Bearer +\S/i.test(req.headers.authorization || '')) { res.writeHead(401); res.end(); return }
   const target = req.headers['x-llm-target']
   if (!target || !/^https?:\/\//i.test(String(target))) {
     res.writeHead(400, { ...CORS, 'content-type': 'application/json' })

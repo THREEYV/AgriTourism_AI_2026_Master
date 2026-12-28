@@ -1,4 +1,5 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { useAppStore } from '../stores/app'
+import { createRouter, createWebHashHistory } from 'vue-router'
 import MainLayout from '../layouts/MainLayout.vue'
 import Home from '../views/Home.vue'
 import Agriculture from '../views/Agriculture.vue'
@@ -31,8 +32,8 @@ const routes = [
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
-export default createRouter({
-  history: createWebHistory(),
+const router = createRouter({
+  history: createWebHashHistory(import.meta.env.BASE_URL),
   routes,
   // 等离场动画结束后再滚动，避免页面“跳一下”
   scrollBehavior: (to, from, saved) => new Promise(resolve => {
@@ -40,3 +41,14 @@ export default createRouter({
     setTimeout(() => resolve(saved || { top: 0 }), 180)
   })
 })
+
+router.beforeEach(to => {
+  const store = useAppStore()
+  if (store.user && store.user.expires <= Date.now()) store.logout()
+  if (to.path === '/auth' && store.isLoggedIn) return '/'
+  if (!store.isLoggedIn && /^\/(profile|settings|models)(\/|$)/.test(to.path)) {
+    return {path:'/auth', query:{next:to.fullPath}}
+  }
+})
+
+export default router

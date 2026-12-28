@@ -4,13 +4,27 @@
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
-  "description": "乡韵智创 - AI赋能乡村产业智能服务平台",
+  "description": "乡韵智创 - 面向乡旅营销传播的AI分析创作一体化平台",
   "scripts": {
+    "desktop": "npm run build && electron .",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
+    "accounts": "node --env-file-if-exists=server/accounts/.env server/accounts/start.mjs",
     "proxy": "node server/llm-proxy.mjs",
-    "dist": "electron-builder --win portable"
+    "test": "node --test",
+    "dist": "npm run build && electron-builder --win nsis portable --publish never",
+    "apk": "npm run build && powershell.exe -NoProfile -ExecutionPolicy Bypass -File android/build.ps1"
+  },
+  "build": {
+    "appId": "com.xiangyun.ai",
+    "productName": "乡韵智创",
+    "win": { "icon": "electron/icon.ico", "signAndEditExecutable": false },
+    "afterPack": "./scripts/after-pack.cjs",
+    "portable": { "artifactName": "XiangYun-Portable-${version}.exe" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "artifactName": "XiangYun-Setup-${version}.exe" },
+    "directories": { "output": "release" },
+    "files": ["dist/**/*", "electron/**/*", "package.json"]
   },
   "dependencies": {
     "lucide-vue-next": "^0.468.0",
@@ -20,8 +34,9 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",
-    "electron": "^33.0.0",
+    "electron": "^42.11.18",
     "electron-builder": "^25.1.8",
+    "resedit": "1.7.2",
     "vite": "^6.0.7"
   }
 }

@@ -61,7 +61,7 @@ const chips = computed(() => [
   { key: 'ratio', name: '画幅', label: ratio.value, value: ratio.value, set: v => { ratio.value = v },
     options: [['9:16', '9:16 竖屏'], ['16:9', '16:9 横屏'], ['1:1', '1:1 方形']].map(([v, l]) => ({ v, l })) },
   { key: 'duration', name: '时长', label: duration.value, value: duration.value, set: v => { duration.value = v },
-    options: ['5 秒', '10 秒', '15 秒', '30 秒'].map(v => ({ v, l: v })) },
+    options: durationOptions.value.map(v => ({ v, l: v })) },
   { key: 'style', name: '风格调色', label: style.value, value: style.value, set: v => { style.value = v },
     options: STYLES.map(v => ({ v, l: v })) }
 ])
@@ -120,19 +120,23 @@ function clearFile() {
   preview.value = ''
   productId.value = ''
 }
-function toThumb(f) {
-  return new Promise(resolve => {
+async function toThumb(f) {
+  const url = URL.createObjectURL(f)
+  try {
     const img = new Image()
-    img.onload = () => {
-      const s = Math.min(1, 480 / Math.max(img.width, img.height))
-      const c = document.createElement('canvas')
-      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s)
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-      resolve(c.toDataURL('image/jpeg', 0.72))
-    }
-    img.onerror = () => resolve('')
-    img.src = URL.createObjectURL(f)
-  })
+    img.src = url
+    await img.decode()
+    const scale = Math.min(1, 480 / Math.max(img.width, img.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(img.width * scale))
+    canvas.height = Math.max(1, Math.round(img.height * scale))
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg', 0.72)
+  } catch {
+    return ''
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }
 
 // —— 生成 ——
@@ -150,6 +154,15 @@ watch(api, v => {
 })
 // 成片方式：本地合成（秒级） / 调用 API 真实生成（较慢）
 const videoMode = ref('local')
+const durationOptions = computed(() => videoMode.value === 'api' && cap.value.supported
+  ? cap.value.seconds.map(n => n + ' 秒')
+  : ['5 秒', '10 秒', '15 秒', '30 秒'])
+watch([durationOptions, duration], ([options, current]) => {
+  if (!options.includes(current)) {
+    duration.value = options[0]
+    toast('已按成片方式调整时长为 ' + options[0], 'info')
+  }
+})
 const videoTask = ref({ open: false, elapsed: 0, message: '', error: '' })
 let taskAbort = null
 watch(cap, c => { if (!c.supported) videoMode.value = 'local' })
@@ -161,6 +174,7 @@ function cancelVideoTask() { taskAbort?.abort?.() }
 
 // 调用用户接入的视频接口生成真实视频（异步任务，通常 1–5 分钟）
 async function generateWithApi() {
+  const revision = store.revision
   const cfg = store.activeApi
   if (!cfg) { toast('请先接入 API', 'info'); return }
   if (mode.value === 'image' && !file.value) { toast('请先上传一张图片', 'info'); return }
@@ -175,6 +189,8 @@ async function generateWithApi() {
 
   try {
     const thumb = mode.value === 'image' ? await toThumb(file.value) : ''
+    ctrl.signal.throwIfAborted()
+    if (mode.value === 'image' && !thumb) throw new Error('参考图读取失败，请重新上传图片')
     const prod = product.value
     const fullPrompt = [
       prompt.value,
@@ -192,6 +208,8 @@ async function generateWithApi() {
       onStatus: s => { videoTask.value.message = s.message || s.phase || '处理中…' }
     })
 
+    ctrl.signal.throwIfAborted()
+    if (store.revision !== revision) return
     const tpl = selected.value
     const rec = store.addVideo({
       title: mode.value === 'template' ? tpl.name
@@ -213,7 +231,7 @@ async function generateWithApi() {
   } catch (e) {
     if (e?.name === 'AbortError' || ctrl.signal.aborted) {
       videoTask.value.open = false
-      toast('已取消生成', 'info')
+      toast('已停止本地请求，已提交的远程任务可能继续计费', 'info')
       return
     }
     videoTask.value.error = e.message
@@ -224,6 +242,8 @@ async function generateWithApi() {
 }
 
 async function generate() {
+  if (taskAbort || generating.value) return
+  const revision = store.revision
   if (videoMode.value === 'api' && cap.value.supported) { await generateWithApi(); return }
   if (mode.value === 'image' && !file.value) { toast('请先上传一张图片', 'info'); return }
   if (mode.value === 'image' && isAgri.value && !productId.value) { toast('正在识别图片内容，请稍候再试', 'info'); return }
@@ -267,6 +287,7 @@ async function generate() {
   }
   const withProduct = isAgri.value && prod && (mode.value === 'image' || mode.value === 'template' || !!script)
   const thumb = await thumbPromise
+  if (store.revision !== revision) return
   const rec = store.addVideo({
     title: mode.value === 'template'
       ? (withProduct ? `${prod.name} · ${tpl.name}` : tpl.name)
@@ -411,7 +432,7 @@ const heading = computed(() => ({ template: '模板参数设置', text: '描述�
 
       <div class="form-grid three">
         <label>视频比例<select v-model="ratio"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
-        <label>视频时长<select v-model="duration"><option>5 秒</option><option>10 秒</option><option>15 秒</option><option>30 秒</option></select></label>
+        <label>视频时长<select v-model="duration"><option v-for="d in durationOptions" :key="d">{{ d }}</option></select></label>
         <label>视频风格<select v-model="style"><option>清新自然</option><option>电影质感</option><option>活力宣传</option><option>纪实风格</option><option>国风人文</option></select></label>
       </div>
 

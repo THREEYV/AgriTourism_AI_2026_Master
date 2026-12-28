@@ -30,6 +30,7 @@ const industries = [
 const form = ref({ province: '山东省', city: '青岛市', area: '', industry: '种植业', scale: '小规模经营', problem: '销售渠道比较单一，希望提升产品知名度。', goal: '打造区域特色品牌，拓展线上销售。' })
 const loading = ref(false), report = ref(null), error = ref('')
 async function analyze() {
+  const revision = store.revision
   error.value = ''; loading.value = true; report.value = null
   const cfg = store.activeApi
   try {
@@ -46,6 +47,7 @@ async function analyze() {
       r = await agricultureReport(form.value)
       toast('未接入自定义 API，本次为本地模板报告', 'info', 3200)
     }
+    if (store.revision !== revision) return
     report.value = store.addReport({ ...r, type: '农业分析', date: new Date().toLocaleString(), model: cfg?.model })
   } catch (e) { error.value = '生成失败，请重试' } finally { loading.value = false }
 }
