@@ -15,3 +15,11 @@ contextBridge.exposeInMainWorld('desktopStorage', {
   batch: entries => call('batch', entries),
   migrate: entries => call('migrate', entries)
 })
+
+contextBridge.exposeInMainWorld('desktop', {
+  saveVideo: (arrayBuffer, filename) => ipcRenderer.invoke('save-video', arrayBuffer, filename),
+  // 配音合成：{ videoUrl, captions, tts:{ base, apiKey, model, voice } } → { url, timeline }
+  composeVoice: opt => ipcRenderer.invoke('compose-voice', opt),
+  // 语音模型测试：{ base, apiKey, model, voice, protocol } → { sec, bytes, audio(base64 mp3) }
+  testTts: cfg => ipcRenderer.invoke('tts-test', cfg)
+})

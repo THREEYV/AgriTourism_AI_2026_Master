@@ -1,7 +1,7 @@
 const { DatabaseSync } = require('node:sqlite')
 
 function checkKey(key) {
-  if (typeof key !== 'string' || !/^(zn_user|(?:guest|account:[a-f0-9-]+|user:[^:]+):zn_(reports|videos|favorites|apis|active_api|default_model|preferences|notices))$/.test(key)) {
+  if (typeof key !== 'string' || !/^(zn_user|(?:guest|account:[a-f0-9-]+|user:[^:]+):zn_(reports|videos|favorites|apis|video_apis|tts_apis|active_api|active_video_api|active_tts_api|default_model|preferences|notices))$/.test(key)) {
     throw Error('无效的存储键')
   }
 }
@@ -34,7 +34,7 @@ function openDatabase(filename, secrets) {
     checkKey(key)
     const row = select.get(key)
     if (!row) return null
-    return key.endsWith(':zn_apis') ? secrets.decryptString(Buffer.from(row.value, 'base64')) : row.value
+    return /:zn_(?:video_|tts_)?apis$/.test(key) ? secrets.decryptString(Buffer.from(row.value, 'base64')) : row.value
   }
   function batch(entries, importing = false) {
     if (importing && migrated.get()) return false
@@ -53,8 +53,8 @@ function openDatabase(filename, secrets) {
         }
         if (typeof value !== 'string') throw Error('无效的数据')
         const parsed = JSON.parse(value)
-        if (/:zn_(apis|reports|videos|favorites|notices)$/.test(key) && !Array.isArray(parsed)) throw Error('列表格式错误')
-        const encoded = key.endsWith(':zn_apis') ? secrets.encryptString(value).toString('base64') : value
+        if (/:zn_(apis|video_apis|tts_apis|reports|videos|favorites|notices)$/.test(key) && !Array.isArray(parsed)) throw Error('列表格式错误')
+        const encoded = /:zn_(?:video_|tts_)?apis$/.test(key) ? secrets.encryptString(value).toString('base64') : value
         put.run(key, encoded)
         if (importing && read(key) !== value) throw Error('迁移校验失败')
       }

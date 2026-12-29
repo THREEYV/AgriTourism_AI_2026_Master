@@ -172,7 +172,7 @@ async function copyFeedback(){
           <footer><button class="btn btn-primary" :disabled="!feedback.trim()" @click="copyFeedback">复制反馈</button></footer>
         </div>
         <div v-else-if="page==='clear'">
-          <p class="hint">当前账号有 {{store.reports.length}} 份报告、{{store.videos.length}} 条视频记录、{{store.favorites.length}} 项收藏和 {{store.apiConfigs.length}} 条模型配置。清理时也会移除消息记录，保留个人资料和偏好设置。</p>
+          <p class="hint">当前账号有 {{store.reports.length}} 份报告、{{store.videos.length}} 条视频记录、{{store.favorites.length}} 项收藏和 {{store.apiConfigs.length + store.videoApiConfigs.length + store.ttsApiConfigs.length}} 条模型配置。清理时也会移除消息记录，保留个人资料和偏好设置。</p>
           <button class="btn danger" @click="confirmAction='clear'">清理本机创作数据</button>
         </div>
         <div v-if="confirmAction===page" class="hint" role="alert">

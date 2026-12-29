@@ -179,7 +179,7 @@
 @keyframes dy-marquee{to{transform:translateX(-50%)}}
 
 /* —— 进度条 / 暂停 / 双击点赞 —— */
-.dy-progress{position:absolute;left:0;right:0;bottom:0;height:3cqw;display:flex;align-items:flex-end;z-index:5;cursor:pointer}
+.dy-progress{position:absolute;left:0;right:0;bottom:0;height:3cqw;display:flex;align-items:flex-end;z-index:5;cursor:pointer;touch-action:none}
 .dy-progress i{position:relative;display:block;width:100%;height:.5cqw;background:rgba(255,255,255,.22);transition:height .2s}
 .dy-progress b{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.85);transition:width .1s linear}
 .dy.paused .dy-progress i,.dy-progress:hover i{height:1cqw}

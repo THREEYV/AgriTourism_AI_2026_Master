@@ -1,8 +1,9 @@
 // 上传图片品类识别（纯前端）：
-// 1) 先用文件名 + 画面动态描述里的品类词命中；
-// 2) 没命中就看图片主色相，按色环距离匹配农产品目录里的色相中心；
-// 3) 都不像就落到“时令鲜货”通用模板。
-import { products } from '../data/products'
+// 1) 先看用户的画面描述，再看文件名里的品类词（文字线索更明确）；
+// 2) 没有文字线索时看图片主色相，只作为“建议”返回，不自动套用；
+// 3) 都判断不了就返回空品类，由用户手动确认，避免硬套“时令鲜货”素材。
+// 只用基础品类识别：细分品种（西湖龙井等）共用素材与色调，不参与识图
+import { baseProducts as products } from '../data/products'
 
 const norm = s => String(s || '').toLowerCase()
 
@@ -76,21 +77,34 @@ async function dominantHue(file) {
   return (peakAngle + delta + 360) % 360
 }
 
+// 色相距离阈值：<=STRONG 视为可信识别，可直接回填品类；
+// STRONG..WEAK 之间只作为低置信候选，交给用户一键确认；
+// 超过 WEAK 说明图片主色与本地农产品目录都不接近，不再硬套。
+const STRONG_HUE = 22
+const WEAK_HUE = 50
+
 /**
  * 识别上传图片对应的农产品
+ * 返回结构：
+ * - id：可直接回填的品类（文字命中或颜色高置信）
+ * - guess：低置信候选品类，需用户确认后才回填
+ * - confidence：0-1，文字命中最高，颜色按色相距离衰减
+ * - code：失败原因，供 UI 区分「没拿到线索 / 映射不到品类 / 不像农产品」
  * @param {File} file 用户上传的图片
  * @param {string} hint 画面动态描述等文本线索
- * @returns {Promise<{id: string, by: 'text'|'color'|'fallback'}>}
+ * @returns {Promise<{id: string, by: 'text'|'color'|'fallback', guess?: string, confidence?: number, code?: 'no-signal'|'unmapped'|'not-product'}>}
  */
 export async function detectProduct(file, hint = '') {
   const name = typeof file === 'string' ? '' : String(file?.name || '')
-  const text = norm(`${name} ${hint}`)
-  const byText = products.find(p => p.keywords.some(k => text.includes(k)))
-  if (byText) return { id: byText.id, by: 'text' }
+  const byHint = products.find(p => p.keywords.some(k => norm(hint).includes(k)))
+  if (byHint) return { id: byHint.id, by: 'text', confidence: 0.96 }
+  const byName = products.find(p => p.keywords.some(k => norm(name).includes(k)))
+  if (byName) return { id: byName.id, by: 'text', confidence: 0.96 }
 
   let hue = null
   try { hue = await dominantHue(file) } catch { hue = null }
-  if (hue == null) return { id: 'fresh', by: 'fallback' }
+  // 无法解码 / 画面太灰太暗，没拿到可用颜色线索
+  if (hue == null) return { id: '', by: 'fallback', code: 'no-signal' }
 
   let best = null, bestD = Infinity
   for (const p of products) {
@@ -98,20 +112,14 @@ export async function detectProduct(file, hint = '') {
     const d = hueDistance(hue, p.hue)
     if (d < bestD) { bestD = d; best = p }
   }
-  if (best && bestD <= 26) return { id: best.id, by: 'color' }
-  return { id: 'fresh', by: 'color' }
-}
-
-/**
- * 旧作品补品类：只用“很确定”的颜色区间（黄→香蕉、红→苹果、橙→柑橘），
- * 其余一律落到通用“时令鲜货”，避免把其他东西误判成猕猴桃/茶叶而套错素材。
- */
-export async function detectProductSafe(source) {
-  let hue = null
-  try { hue = await dominantHue(source) } catch { hue = null }
-  if (hue == null) return 'fresh'
-  if (hue >= 42 && hue <= 64) return 'banana'
-  if (hue >= 340 || hue <= 14) return 'apple'
-  if (hue > 18 && hue <= 36) return 'orange'
-  return 'fresh'
+  if (best && bestD <= STRONG_HUE) {
+    // 越接近该品类主色，置信度越高（0° → 92%，22° → 74%）
+    return { id: best.id, by: 'color', guess: best.id, confidence: Math.round(92 - bestD * 0.85) / 100 }
+  }
+  if (best && bestD <= WEAK_HUE) {
+    // 有候选但颜色偏差较大：只提示，不自动应用
+    return { id: '', by: 'color', guess: best.id, confidence: Math.round(74 - (bestD - STRONG_HUE) * 1.3) / 100 }
+  }
+  // 提取到主色，但和目录里的品类都不接近：区分「映射不到」与「不像农产品」
+  return { id: '', by: 'fallback', code: bestD > 90 ? 'not-product' : 'unmapped' }
 }

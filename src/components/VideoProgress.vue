@@ -1,6 +1,6 @@
 <script setup>
 import { LoaderCircle, Clock3 } from 'lucide-vue-next'
-const props = defineProps({
+defineProps({
   open: Boolean,
   elapsed: { type: Number, default: 0 },
   message: String,

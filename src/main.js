@@ -1,6 +1,6 @@
 import { createApp, watch } from 'vue'
 import { createPinia } from 'pinia'
-import router from './router'
+import router, { prefetchPages } from './router'
 import { useAppStore } from './stores/app'
 import App from './App.vue'
 import './style.css'
@@ -52,6 +52,7 @@ async function start() {
     window.addEventListener('focus',checkSession)
   }
   app.use(router).mount('#app')
+  setTimeout(prefetchPages, 1000)
 }
 start().catch(error => {
   document.getElementById('app').textContent = '启动失败：' + error.message

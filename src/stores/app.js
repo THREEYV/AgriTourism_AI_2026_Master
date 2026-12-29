@@ -40,6 +40,8 @@ function profile(user, cleared = false) {
     notices:load('zn_notices',[]),
     reports: withIds(load('zn_reports', null) ?? seedReports()),
     videos: withIds(load('zn_videos', null) ?? seedVideos()),
+    videoApiConfigs: load('zn_video_apis', []), activeVideoApiId: load('zn_active_video_api', ''),
+    ttsApiConfigs: load('zn_tts_apis', []), activeTtsApiId: load('zn_active_tts_api', ''),
     apiConfigs,
     activeApiId: apiConfigs.some(a => String(a.id) === String(activeId)) ? activeId : '',
     defaultModel: load('zn_default_model', 'DeepSeek-V4-Pro'),
@@ -55,9 +57,14 @@ export const useAppStore = defineStore('app', {
     unread: s => s.notices.filter(n=>!n.read).length,
     isLoggedIn: s => !!s.user,
     // 当前启用的自定义 API（真正会被调用的那一条）
+    activeVideoApi: s => s.preferences.allowModels && s.videoApiConfigs.find(c => String(c.id) === String(s.activeVideoApiId)) || null,
+    activeTtsApi: s => s.preferences.allowModels && s.ttsApiConfigs.find(c => String(c.id) === String(s.activeTtsApiId)) || null,
     activeApi: s => s.preferences.allowModels && s.apiConfigs.find(a => String(a.id) === String(s.activeApiId)) || null
   },
   actions: {
+    syncExternal() {
+      if (this.user) Object.assign(this, profile(this.user))
+    },
     updatePreferences(fields) {
       const next = {...this.preferences,...fields}
       this.persist('zn_preferences',next)
@@ -90,6 +97,8 @@ export const useAppStore = defineStore('app', {
     },
     clearLocalData() {
       this.persistMany({
+        zn_video_apis: undefined, zn_active_video_api: undefined,
+        zn_tts_apis: undefined, zn_active_tts_api: undefined,
         zn_apis: undefined, zn_active_api: undefined, zn_default_model: undefined,
         zn_favorites: undefined, zn_notices: undefined, zn_reports: [], zn_videos: []
       })
@@ -114,8 +123,10 @@ export const useAppStore = defineStore('app', {
     // —— 视频作品 ——
     addVideo(video) {
       const rec = { ...video, id: Date.now(), date: new Date().toLocaleString() }
-      this.videos.unshift(rec)
-      this.persist('zn_videos', this.videos)
+      const videos = [rec, ...this.videos]
+      // 先落盘再显示成功。空间不足时不淘汰旧作品的原图。
+      this.persist('zn_videos', videos)
+      this.videos = videos
       this.notify('work','视频作品已保存',rec.title)
       return rec
     },
@@ -156,7 +167,23 @@ export const useAppStore = defineStore('app', {
     // 兼容旧接口
     toggleFavorite(name) { return this.toggleFav({ kind: 'template', refId: name, title: name, sub: '视频模板' }) },
 
+    saveVideoApis() { this.persist('zn_video_apis', this.videoApiConfigs) },
+    setActiveVideoApi(id) {
+      this.activeVideoApiId = id ? String(id) : ''
+      this.persist('zn_active_video_api', this.activeVideoApiId)
+    },
+    saveTtsApis() { this.persist('zn_tts_apis', this.ttsApiConfigs) },
+    setActiveTtsApi(id) {
+      this.activeTtsApiId = id ? String(id) : ''
+      this.persist('zn_active_tts_api', this.activeTtsApiId)
+    },
     saveApis() { this.persist('zn_apis', this.apiConfigs) },
+    patchVideo(id, patch) {
+      const video = this.videos.find(v => String(v.id) === String(id))
+      if (!video || !patch) return
+      Object.assign(video, patch)
+      this.saveVideos()
+    },
     saveVideos() { this.persist('zn_videos', this.videos) },
     setActiveApi(id) { this.activeApiId = id ? String(id) : ''; this.persist('zn_active_api', this.activeApiId) },
     saveDefaultModel(v) { this.defaultModel = v; this.persist('zn_default_model', v) }

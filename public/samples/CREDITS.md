@@ -176,3 +176,30 @@
 | 2 | [A close up of a bunch of bananas on a tree](https://unsplash.com/photos/a-close-up-of-a-bunch-of-bananas-on-a-tree-UU7k1aToakg) | Unsplash License |
 | 3 | [A woman carrying a bunch of bananas on her head](https://unsplash.com/photos/a-woman-carrying-a-bunch-of-bananas-on-her-head-47ATfd0pZeU) | Unsplash License |
 | 4 | [A bunch of ripe yellow bananas with brown spots](https://unsplash.com/photos/a-bunch-of-ripe-yellow-bananas-with-brown-spots-Wim9GsDlHEU) | Unsplash License |
+
+## 柑橘素材（`agri-citrus`）
+
+用于「柑橘 / 橙子 / 橘子」品类的产地与产品镜头，来源为 Pexels / Unsplash 免费图库
+（Pexels License / Unsplash License：可免费商用，无需署名）。
+
+| 镜头 | 来源 |
+|---|---|
+| 1 | [Unsplash - photo-1611080626919](https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b) |
+| 2 | [Unsplash - photo-1547514701](https://images.unsplash.com/photo-1547514701-42782101795e) |
+| 3 | [Pexels - photo 327098](https://www.pexels.com/photo/327098/) |
+| 4 | [Unsplash - photo-1582979512210](https://images.unsplash.com/photo-1582979512210-99b6a53386f9) |
+## 时令鲜货素材（`agri-fresh`）
+
+用于「时令鲜货」品类的果蔬镜头，来源为 Pexels / Unsplash 免费图库
+（Pexels License / Unsplash License：可免费商用，无需署名）。
+
+| 镜头 | 来源 |
+|---|---|
+| 1 | [Unsplash - photo-1597362925123](https://images.unsplash.com/photo-1597362925123-77861d3fbac7) |
+| 2 | [Pexels - photo 1300972](https://www.pexels.com/photo/1300972/) |
+| 3 | [Pexels - photo 2252584](https://www.pexels.com/photo/2252584/) |
+| 4 | [Unsplash - photo-1540420773420](https://images.unsplash.com/photo-1540420773420-3366772f4999) |
+
+## 账号头像（`avatar/xiangyun-tour.jpg`）
+
+裁切自上方「乡村旅游推广」镜头 1：[Vegetables Tea Fields Nilgiris Nov25 A7CR 09820-4 HDR1](https://commons.wikimedia.org/wiki/File:Vegetables_Tea_Fields_Nilgiris_Nov25_A7CR_09820-4_HDR1.jpg)，作者 Timothy A. Gonsalves，[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)。改动：方形裁切、缩小至 240px、略提饱和度与对比度。

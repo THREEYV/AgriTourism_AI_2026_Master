@@ -2,16 +2,23 @@ import { useAppStore } from '../stores/app'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import MainLayout from '../layouts/MainLayout.vue'
 import Home from '../views/Home.vue'
-import Agriculture from '../views/Agriculture.vue'
-import Tourism from '../views/Tourism.vue'
-import VideoStudio from '../views/VideoStudio.vue'
-import ModelCenter from '../views/ModelCenter.vue'
-import Profile from '../views/Profile.vue'
-import MyReports from '../views/MyReports.vue'
-import MyVideos from '../views/MyVideos.vue'
-import Favorites from '../views/Favorites.vue'
-import Auth from '../views/Auth.vue'
-import Settings from '../views/Settings.vue'
+
+// 首页直接打包；其余页面按需加载，启动时只解析首页需要的代码。
+// 应用空闲后 prefetchPages() 会提前把这些页面下载好，点进去时不需要再等。
+const pages = {
+  Agriculture: () => import('../views/Agriculture.vue'),
+  Tourism: () => import('../views/Tourism.vue'),
+  VideoStudio: () => import('../views/VideoStudio.vue'),
+  ModelCenter: () => import('../views/ModelCenter.vue'),
+  Profile: () => import('../views/Profile.vue'),
+  MyReports: () => import('../views/MyReports.vue'),
+  MyVideos: () => import('../views/MyVideos.vue'),
+  Favorites: () => import('../views/Favorites.vue'),
+  Auth: () => import('../views/Auth.vue'),
+  Settings: () => import('../views/Settings.vue')
+}
+const { Agriculture, Tourism, VideoStudio, ModelCenter, Profile, MyReports, MyVideos, Favorites, Auth, Settings } = pages
+export const prefetchPages = () => Object.values(pages).forEach(load => load().catch(() => {}))
 
 const routes = [
   { path: '/auth', component: Auth, meta: { standalone: true } },

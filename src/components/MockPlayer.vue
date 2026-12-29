@@ -17,7 +17,7 @@ const props = defineProps({
   badge: String,
   image: String,                                   // 图生视频：所有镜头使用这张图
   autoplay: { type: Boolean, default: true },
-  sceneMs: { type: Number, default: 3200 },
+  sceneMs: { type: [Number, Array], default: 3200 },
   maxHeight: { type: Number, default: 420 },
   chrome: { type: Boolean, default: true }          // false = 纯净成片（不含抖音界面元素）
 })
@@ -26,20 +26,43 @@ const emit = defineEmits(['scene'])
 const m = computed(() => ({ layout: 'vlog', tags: [], account: '@乡韵智创', bgm: '原创音乐', atmo: 'none', ...props.meta }))
 const stats = computed(() => statsOf(m.value.name || props.title))
 const headlineLines = computed(() => String(m.value.headline || props.title || '').split('\n'))
-const caption = computed(() => props.title || String(m.value.headline || '').replace(/\n/g, ''))
+// 底部文案统一由话题生成：预览与详情页同一套规则，避免同一作品两处文案不同、且不再重复花字
+const caption = computed(() => {
+  const tags = (m.value.tags || []).filter(Boolean).map(t => `#${t}`).join(' ')
+  return tags || String(m.value.headline || '').replace(/\n/g, '') || props.title || ''
+})
 
-// —— 播放控制 ——
+// —— 播放控制：用真实时钟推进（performance.now 差值），不依赖定时器频率 ——
+// 定时器被节流（窗口被遮挡/后台）时，一次回调按真实经过时间补齐，播放头不会越走越慢或冻住
 const idx = ref(0), elapsed = ref(0), playing = ref(props.autoplay)
-let timer = null
-const count = computed(() => Math.max(props.scenes.length, 1))
-const total = computed(() => count.value * props.sceneMs)
+let timer = null, lastAt = 0
+const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now())
+// 每个镜头可以有不同的停留时长：长文案多停一点，总时长与所选时长一致
+const durs = computed(() => {
+  const arr = props.sceneMs
+  if (Array.isArray(arr) && arr.length) return props.scenes.map((_, i) => Math.max(600, Number(arr[i]) || 0))
+  return props.scenes.map(() => Math.max(600, Number(arr) || 3200))
+})
+const offsets = computed(() => {
+  const o = []; let s = 0
+  durs.value.forEach(d => { o.push(s); s += d })
+  return o
+})
+const total = computed(() => offsets.value.length ? offsets.value[offsets.value.length - 1] + durs.value[durs.value.length - 1] : 3200)
+const idxAt = t => {
+  const off = offsets.value
+  let i = 0
+  while (i < off.length - 1 && t >= off[i + 1]) i++
+  return i
+}
 const scene = computed(() => props.scenes[idx.value] || { caption: '' })
 const parts = computed(() => captionParts(scene.value.caption))
-// 图生视频的分镜里带 still 标记的镜头，用上传的图片做“活照片”运镜
-const stillScene = computed(() => !!(props.image && props.scenes[idx.value]?.still))
-const prevStill = computed(() => idx.value > 0 && !!(props.image && props.scenes[idx.value - 1]?.still))
-const src = s => (s?.still && props.image) ? props.image : photo(s?.img)
-const thumb = s => (s?.still && props.image) ? props.image : photo(s?.img, true)
+// 图生视频的分镜里带 still 标记的镜头，用上传的图片做“活照片”运镜；
+// 多图时每个 still 镜头自带 img（记录里持久化的压缩图），优先用它
+const stillScene = computed(() => !!props.scenes[idx.value]?.still)
+const prevStill = computed(() => idx.value > 0 && !!props.scenes[idx.value - 1]?.still)
+const src = s => s?.still ? (s.img || props.image || '') : photo(s?.img)
+const thumb = s => s?.still ? (s.img || props.image || '') : photo(s?.img, true)
 // 同一张上传图可能出现两次，用不同的运镜轨迹区分（推近 / 横移 / 缓拉）
 const stillTone = computed(() => scene.value.tone || ['a', 'b', 'c'][idx.value % 3])
 
@@ -55,29 +78,73 @@ const cut = computed(() => {
 const atmo = computed(() => scene.value.atmo || m.value.atmo || 'none')
 const gradeKey = computed(() => scene.value.grade || GRADES[props.grade] || 'fresh')
 const focal = computed(() => (scene.value.pos || '50% 50%').split(' '))
-const progress = computed(() => (elapsed.value / total.value) * 100)
+const progress = computed(() => total.value > 0 ? Math.min(100, (elapsed.value / total.value) * 100) : 0)
 
 function tick() {
-  if (!playing.value) return
-  elapsed.value += 100
-  if (elapsed.value >= total.value) elapsed.value = 0
-  idx.value = Math.min(Math.floor(elapsed.value / props.sceneMs), count.value - 1)
+  const now = nowMs()
+  const dt = Math.max(0, now - lastAt)
+  lastAt = now
+  // 不在屏幕上（所在面板隐藏、或滚出视野）时不推进，也不触发重渲染
+  if (!onScreen.value || !playing.value || !(total.value > 0)) return
+  const t = elapsed.value + dt
+  // 循环重播：跨过结尾时取余，不会因为节流一次跳过整条
+  elapsed.value = t >= total.value ? t % total.value : t
+  idx.value = idxAt(elapsed.value)
 }
-function seek(i) { idx.value = i; elapsed.value = i * props.sceneMs; playing.value = true }
-function seekAt(e) {
+function seek(i) { idx.value = i; elapsed.value = offsets.value[i] || 0; playing.value = true; lastAt = nowMs() }
+function seekRatio(r) {
+  const t = Math.min(total.value - 1, Math.max(0, Math.round(r * total.value)))
+  elapsed.value = Math.max(0, t)
+  idx.value = idxAt(elapsed.value)
+  lastAt = nowMs()
+}
+// 进度条：点击跳转 + 按住拖动（指针捕获，拖出进度条也不断）
+let dragging = false
+const ratioOf = e => {
   const r = e.currentTarget.getBoundingClientRect()
-  elapsed.value = Math.floor(Math.min(0.999, Math.max(0, (e.clientX - r.left) / r.width)) * total.value)
-  idx.value = Math.min(Math.floor(elapsed.value / props.sceneMs), count.value - 1)
+  return Math.min(0.999, Math.max(0, (e.clientX - r.left) / r.width))
+}
+function barDown(e) {
+  dragging = true
+  e.currentTarget.setPointerCapture?.(e.pointerId)
+  seekRatio(ratioOf(e))
   playing.value = true
 }
-defineExpose({ seek })
+function barMove(e) { if (dragging) seekRatio(ratioOf(e)) }
+function barUp(e) {
+  if (!dragging) return
+  dragging = false
+  e.currentTarget.releasePointerCapture?.(e.pointerId)
+}
+defineExpose({ seek, playing, progress })
 
 // 预加载所有镜头，避免切换时闪白
 function preload() { props.scenes.forEach(s => { const u = src(s); if (u) { const i = new Image(); i.src = u } }) }
-onMounted(() => { timer = setInterval(tick, 100); preload() })
-onBeforeUnmount(() => clearInterval(timer))
-watch(() => props.scenes, () => { idx.value = 0; elapsed.value = 0; playing.value = props.autoplay; liked.value = false; preload() })
-watch(() => props.sceneMs, () => { elapsed.value = idx.value * props.sceneMs })
+const root = ref(null), onScreen = ref(true)
+let io = null
+onMounted(() => {
+  lastAt = nowMs(); timer = setInterval(tick, 60); preload()
+  if (typeof IntersectionObserver !== 'undefined' && root.value) {
+    io = new IntersectionObserver(es => { onScreen.value = es[es.length - 1].isIntersecting })
+    io.observe(root.value)
+  }
+})
+onBeforeUnmount(() => { clearInterval(timer); timer = null; io?.disconnect(); io = null })
+// 播放/暂停切换后重新计基准时间，暂停多久都不会被算进播放进度
+watch(playing, () => { lastAt = nowMs() })
+// 只有镜头内容真的变了才回到开头；父组件重渲染造成的新数组不再打断播放
+const sceneSig = () => props.scenes.map(s => `${s?.still ? 1 : 0}|${s?.img || ''}|${s?.caption || ''}`).join('~')
+const msSum = () => Array.isArray(props.sceneMs)
+  ? props.sceneMs.reduce((a, b) => a + (Number(b) || 0), 0)
+  : (Number(props.sceneMs) || 0) * Math.max(props.scenes.length, 1)
+const sceneKey = computed(sceneSig), msKey = computed(msSum)
+watch(sceneKey, () => { idx.value = 0; elapsed.value = 0; playing.value = props.autoplay; lastAt = nowMs(); liked.value = false; preload() })
+watch(msKey, () => {
+  // 时长表真正变化时把播放头夹到新总时长内，不重置回镜头起点
+  elapsed.value = Math.min(elapsed.value, Math.max(0, total.value - 1))
+  idx.value = idxAt(elapsed.value)
+  lastAt = nowMs()
+})
 watch(idx, v => emit('scene', v))
 
 // —— 点赞：点击红心 / 双击画面 ——
@@ -111,8 +178,8 @@ const orbs = Array.from({ length: 7 }, (_, i) => ({ l: ((i * 29 + 7) % 84) + 4, 
 </script>
 
 <template>
-  <div class="dy" :class="[`dy-${m.layout}`, { paused: !playing, landscape: frac < 1, wide: frac < 0.45, 'chrome-off': !chrome }]"
-       :style="{ maxWidth: Math.round(maxHeight * 9 / 16) + 'px', '--c1': palette[0], '--c2': palette[1], '--band': frac, '--band-top': bandTop + '%', '--shot-ms': sceneMs + 'ms' }"
+  <div ref="root" class="dy" :class="[`dy-${m.layout}`, { paused: !playing, landscape: frac < 1, wide: frac < 0.45, 'chrome-off': !chrome }]"
+       :style="{ maxWidth: Math.round(maxHeight * 9 / 16) + 'px', '--c1': palette[0], '--c2': palette[1], '--band': frac, '--band-top': bandTop + '%', '--shot-ms': durs[idx] + 'ms' }"
        @click="playing = !playing" @dblclick="onDbl">
     <div class="dy-screen">
       <!-- 横屏 / 方形视频的模糊铺底 -->
@@ -195,12 +262,13 @@ const orbs = Array.from({ length: 7 }, (_, i) => ({ l: ((i * 29 + 7) % 84) + 4, 
         <div v-if="m.cart" class="dy-cart"><span class="cart-ico"><ShoppingCart/></span><span class="cart-t">{{ m.cart.title }}</span><b>¥{{ m.cart.price }}</b></div>
         <div v-else-if="m.loc" class="dy-loc"><MapPin/>{{ m.loc }}</div>
         <b class="dy-account">{{ m.account }}</b>
-        <p class="dy-caption">{{ caption }}<span v-for="t in m.tags" :key="t"> #{{ t }}</span></p>
+        <p class="dy-caption">{{ caption }}</p>
         <div class="dy-music"><Music/><div class="dy-marquee"><span>{{ music }}　　　{{ music }}　　　</span></div></div>
       </div>
 
-      <!-- 进度条（可点击跳转） -->
-      <div v-if="chrome" class="dy-progress" @click.stop="seekAt" @dblclick.stop><i><b :style="{ width: progress + '%' }"></b></i></div>
+      <!-- 进度条（可点击跳转、可按住拖动） -->
+      <div v-if="chrome" class="dy-progress" @click.stop @dblclick.stop
+           @pointerdown.stop="barDown" @pointermove.stop="barMove" @pointerup.stop="barUp" @pointercancel.stop="barUp"><i><b :style="{ width: progress + '%' }"></b></i></div>
 
       <transition name="fade"><div v-if="chrome && !playing" class="dy-paused"><Play fill="#fff" stroke="none"/></div></transition>
       <template v-if="chrome">

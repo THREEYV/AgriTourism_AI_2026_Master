@@ -24,6 +24,7 @@
     "portable": { "artifactName": "XiangYun-Portable-${version}.exe" },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "artifactName": "XiangYun-Setup-${version}.exe" },
     "directories": { "output": "release" },
+    "extraResources": [{ "from": "resources/ffmpeg", "to": "ffmpeg" }],
     "files": ["dist/**/*", "electron/**/*", "package.json"]
   },
   "dependencies": {
