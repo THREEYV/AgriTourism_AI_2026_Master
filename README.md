@@ -2,15 +2,15 @@
 
 **面向乡旅营销传播的 AI 分析创作一体化平台**
 
-## 下载 v1.0.0
+## 下载 v1.1.0
 
 | 版本 | 使用方式 |
 | --- | --- |
-| [Windows 安装版 · x64](https://github.com/THREEYV/AgriTourism_AI_2026_Master/releases/download/v1.0.0/XiangYun-Setup-1.0.0.exe) | 运行安装向导，可选择安装目录和创建桌面快捷方式 |
-| [Windows 便携版 · x64](https://github.com/THREEYV/AgriTourism_AI_2026_Master/releases/download/v1.0.0/XiangYun-Portable-1.0.0.exe) | 双击启动，无需安装 |
-| [Android APK](https://github.com/THREEYV/AgriTourism_AI_2026_Master/releases/download/v1.0.0/XiangYun-Android-1.0.0.apk) | Android 8.0 及以上，需使用较新的 Android System WebView |
+| [Windows 安装版 · x64](https://github.com/THREEYV/AgriTourism_AI_2026_Master/releases/download/v1.1.0/XiangYun-Setup-1.1.0.exe) | 运行安装向导，可选择安装目录和创建桌面快捷方式 |
+| [Windows 便携版 · x64](https://github.com/THREEYV/AgriTourism_AI_2026_Master/releases/download/v1.1.0/XiangYun-Portable-1.1.0.exe) | 双击启动，无需安装 |
+| [Android APK](https://github.com/THREEYV/AgriTourism_AI_2026_Master/releases/download/v1.1.0/XiangYun-Android-1.1.0.apk) | Android 8.0 及以上，需使用较新的 Android System WebView |
 
-[版本说明与文件校验值](https://github.com/THREEYV/AgriTourism_AI_2026_Master/releases/tag/v1.0.0) · [源码 ZIP](https://github.com/THREEYV/AgriTourism_AI_2026_Master/archive/refs/tags/v1.0.0.zip)
+[版本说明与文件校验值](https://github.com/THREEYV/AgriTourism_AI_2026_Master/releases/tag/v1.1.0) · [源码 ZIP](https://github.com/THREEYV/AgriTourism_AI_2026_Master/archive/refs/tags/v1.1.0.zip)
 
 两个 Windows 包未使用商业代码签名证书。APK 使用独立发布密钥签名。Android 端使用内置网页和设备 WebView 本地存储，无法使用桌面端的本机代理。外部模型服务需要支持 HTTPS 和跨域访问。账号和作品不跨设备同步。
 
